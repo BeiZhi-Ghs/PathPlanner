@@ -68,3 +68,27 @@ def test_build_graph_has_transfer_edges():
     # 中心站是 1、2 号线换乘站，跨线换乘边存在
     g = build_graph(LINES, transfer_penalty=3.0)
     assert (("中心站", "1号线"), 3.0) in g[("中心站", "2号线")]
+
+
+def test_fewest_transfers_beats_long_direct_line():
+    # 直达线 14 站 0 换乘；另有 2 站 1 换乘的捷径。固定惩罚 10 会误选捷径
+    direct = [f"a{i}" for i in range(15)]
+    lines = {"A线": direct, "B线": ["a0", "x"], "C线": ["x", "a14"]}
+    few = fewest_transfers_path(lines, "a0", "a14")
+    assert few["transfers"] == 0
+    assert few["cost"] == 14.0
+    fast = fastest_path(lines, "a0", "a14")
+    assert fast["cost"] == 2.0 and fast["transfers"] == 1
+
+
+def test_fastest_prefers_fewer_transfers_on_tie():
+    # F→D 最少 4 站：F-A-B-E-D（L1 转 L3，1 次换乘）与 F-A-C-E-D（2 次换乘）站数相同。
+    # 换乘惩罚为 0 时谁先出堆取决于入堆顺序，旧实现报出 2 次换乘
+    lines = {
+        "L1": ["F", "A", "B", "E", "C"],
+        "L2": ["C", "A"],
+        "L3": ["F", "A", "B", "C", "E", "D"],
+    }
+    r = fastest_path(lines, "F", "D")
+    assert r["cost"] == 4.0
+    assert r["transfers"] == 1
