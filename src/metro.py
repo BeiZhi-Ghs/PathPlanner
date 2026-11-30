@@ -6,8 +6,8 @@
 - 换乘边：同站跨线，权 = transfer_penalty。
 
 双目标：
-- 最快路径：transfer_penalty = 0（纯站数最短）。
-- 最少换乘：transfer_penalty = 大值（优先减少换乘次数）。
+- 最快路径：transfer_penalty = 极小正数（先比站数，同站数再比换乘）。
+- 最少换乘：transfer_penalty = 站点总数（先比换乘，同换乘再比站数）。
 """
 
 from __future__ import annotations
@@ -93,12 +93,30 @@ def plan_route(
     return {"stations": stations, "transfers": transfers, "cost": res.cost}
 
 
+def _hops(route: Optional[dict]) -> Optional[dict]:
+    """把 cost 统一改成乘坐站数（不含换乘惩罚），便于两种方案直接比较。"""
+    if route is not None:
+        route["cost"] = float(len(route["stations"]) - 1)
+    return route
+
+
 def fastest_path(lines: Dict[str, List[str]], start: str, goal: str) -> Optional[dict]:
-    """最快（站数最少）路径。"""
-    return plan_route(lines, start, goal, transfer_penalty=0.0)
+    """最快路径：先比站数，站数相同再比换乘次数。
+
+    换乘惩罚取一个很小的正数 eps：只要「换乘次数 × eps < 1」，它就不会让
+    站数更多的路线胜出，只在站数相同时起决胜作用。惩罚为 0 时，同站数的
+    几条路线谁先出堆完全取决于入堆顺序，可能报出多余的换乘。
+    """
+    eps = 1.0 / (len(build_graph(lines)) + 1)  # 换乘次数 < 分层节点数
+    return _hops(plan_route(lines, start, goal, transfer_penalty=eps))
 
 
 def fewest_transfers_path(lines: Dict[str, List[str]], start: str, goal: str) -> Optional[dict]:
-    """最少换乘路径（换乘惩罚取较大值，站数次之）。"""
-    # 惩罚取一个足够大、保证优先减少换乘的值
-    return plan_route(lines, start, goal, transfer_penalty=10.0)
+    """最少换乘路径：先比换乘次数，换乘相同再比站数。
+
+    惩罚必须大于任何一条路线可能的站数，才能保证「少一次换乘」永远划算。
+    简单路径最多经过全部站点，所以取「站点总数」即可；固定取 10 时，
+    一条超过 10 站的直达线会输给「2 站 + 1 次换乘」的路线。
+    """
+    n_stations = len({s for stations in lines.values() for s in stations})
+    return _hops(plan_route(lines, start, goal, transfer_penalty=float(n_stations)))

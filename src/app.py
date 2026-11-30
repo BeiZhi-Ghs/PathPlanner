@@ -48,10 +48,21 @@ DATA_PATH = os.path.join(os.path.dirname(__file__), "data", "metro.json")
 
 _font_cache = {}
 _FONT_CANDIDATES = [
+    # Windows
     "C:/Windows/Fonts/msyh.ttc",
     "C:/Windows/Fonts/simhei.ttf",
     "C:/Windows/Fonts/simsun.ttc",
+    # macOS
+    "/System/Library/Fonts/PingFang.ttc",
+    "/System/Library/Fonts/STHeiti Medium.ttc",
+    "/System/Library/Fonts/Hiragino Sans GB.ttc",
+    # Linux（Noto CJK / 文泉驿）
+    "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+    "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",
+    "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc",
 ]
+# 以上路径都不存在时，再按字体名向系统查询
+_FONT_NAMES = "microsoftyahei,pingfangsc,notosanscjksc,notosanscjk,wenquanyimicrohei,simhei"
 
 
 def font(size: int) -> pygame.font.Font:
@@ -64,6 +75,10 @@ def font(size: int) -> pygame.font.Font:
                     break
                 except Exception:
                     continue
+        if f is None:
+            path = pygame.font.match_font(_FONT_NAMES)
+            if path:
+                f = pygame.font.Font(path, size)
         if f is None:
             f = pygame.font.Font(None, size)
         _font_cache[size] = f
